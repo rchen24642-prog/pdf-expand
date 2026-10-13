@@ -1,0 +1,8 @@
+node_modules/
+.npm-cache/
+.git/
+.idea/
+.test-artifacts/
+tab-workbench/
+releases/
+*.tsbuildinfo
