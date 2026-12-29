@@ -9,7 +9,6 @@ import type {
   ExpansionUnit,
   Language,
   PresetId,
-  ReadingFlow,
 } from "../types";
 
 type ControlPanelProps = {
@@ -19,7 +18,6 @@ type ControlPanelProps = {
   linkAllSides: boolean;
   presetId: PresetId;
   language: Language;
-  readingFlow: ReadingFlow;
   copy: (typeof messages)[Language];
   onModeChange: (mode: ExpansionMode) => void;
   onUnitChange: (unit: ExpansionUnit) => void;
@@ -29,8 +27,6 @@ type ControlPanelProps = {
   ) => void;
   onPresetChange: (presetId: PresetId) => void;
   onLinkAllSidesChange: (value: boolean) => void;
-  onLanguageChange: (language: Language) => void;
-  onReadingFlowChange: (flow: ReadingFlow) => void;
   onAppearanceNumberChange: (
     key:
       | "whitespaceOpacity"
@@ -76,15 +72,12 @@ export function ControlPanel({
   linkAllSides,
   presetId,
   language,
-  readingFlow,
   copy,
   onModeChange,
   onUnitChange,
   onSideChange,
   onPresetChange,
   onLinkAllSidesChange,
-  onLanguageChange,
-  onReadingFlowChange,
   onAppearanceNumberChange,
   onAppearanceColorChange,
   onPatternChange,
@@ -101,58 +94,8 @@ export function ControlPanel({
 
   return (
     <div className="control-panel">
-      <div className="panel-head">
-        <p className="eyebrow">{copy.appName}</p>
-        <h1>{copy.appTitle}</h1>
-        <p className="panel-copy">{copy.appDescription}</p>
-      </div>
-
-      <section className="panel-card">
-        <div className="field-row stacked-mobile">
-          <label className="field">
-            <span className="label-title">{copy.language}</span>
-            <div className="segmented-control compact">
-              <button
-                type="button"
-                className={language === "en" ? "is-active" : ""}
-                onClick={() => onLanguageChange("en")}
-              >
-                {copy.english}
-              </button>
-              <button
-                type="button"
-                className={language === "zh" ? "is-active" : ""}
-                onClick={() => onLanguageChange("zh")}
-              >
-                {copy.chinese}
-              </button>
-            </div>
-          </label>
-
-          <label className="field">
-            <span className="label-title">{copy.readingFlow}</span>
-            <div className="segmented-control compact">
-              <button
-                type="button"
-                className={readingFlow === "vertical" ? "is-active" : ""}
-                onClick={() => onReadingFlowChange("vertical")}
-              >
-                {copy.verticalFlow}
-              </button>
-              <button
-                type="button"
-                className={readingFlow === "horizontal" ? "is-active" : ""}
-                onClick={() => onReadingFlowChange("horizontal")}
-              >
-                {copy.horizontalFlow}
-              </button>
-            </div>
-          </label>
-        </div>
-      </section>
-
       {documentControls}
-
+      <h2>{language === "zh" ? "留白设置" : "Page layout"}</h2>
       <section className="panel-card">
         <div className="section-head">
           <span className="label-title">{copy.expansionMode}</span>

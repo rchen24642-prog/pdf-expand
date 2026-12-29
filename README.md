@@ -20,6 +20,14 @@ This app is intentionally narrow in scope. It lets a user:
 
 It does not include annotation, notes, backend storage, or collaboration features.
 
+## Returning to a document
+
+- **Save draft / 暂存** stores the original PDFs in order, their bookmarks, and the current layout in IndexedDB. Reopen a draft from Library. Save again after edits and confirm the same name to update it.
+- **Replace / 替换** swaps one source in place and rebuilds the merged document. Use it for a revised PDF that includes older pages. Use Add PDFs only for separate new material.
+- **Save template / 保存模板** stores margins, units, mode, linked sides, background, pattern and border without any files. Choose a template in Library to apply it to the whole workspace, including later additions. Switching tabs retains the current workspace.
+- Data is local to this site and browser profile. Clearing site data, private browsing or storage eviction can remove it. Keep original files separately. No file watcher, cloud sync or automatic saving. Exported PDFs have the layout applied permanently. For future edits, start from the draft or original PDF.
+- The reading view previews margins. Grid thumbnails show original pages for selection.
+
 ## Tech stack
 
 - React
@@ -175,4 +183,3 @@ npm run build
 - per-page override controls
 - annotation layer on top of the expanded canvas
 - page virtualization for very large documents
-- saved local sessions

@@ -48,7 +48,7 @@ export function PdfWorkspace({
     : exportStatus === "success" ? copy.exportSuccess
     : exportStatus === "error" ? copy.exportError : copy.exportReady;
   const [zoom, setZoom] = useState(1);
-  const [previewMode, setPreviewMode] = useState<PreviewMode>("grid");
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("reading");
   const [exportMode, setExportMode] = useState<"all" | "selected">("all");
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
   const [range, setRange] = useState("");

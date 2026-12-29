@@ -7,11 +7,12 @@ type Props = {
   language: Language;
   busy: boolean;
   error: string;
+  onReplace: (id: string, file: File) => void;
   onAdd: (files: File[]) => void;
   onChange: (sources: PdfSource[]) => void;
 };
 
-export function SourceList({ sources, language, busy, error, onAdd, onChange }: Props) {
+export function SourceList({ sources, language, busy, error, onReplace, onAdd, onChange }: Props) {
   const copy = messages[language];
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const move = (from: number, to: number) => {
@@ -42,6 +43,13 @@ export function SourceList({ sources, language, busy, error, onAdd, onChange }: 
         <span className="drag-handle" aria-hidden="true">⠿</span>
         <div className="source-name"><strong title={source.file.name}>{source.file.name}</strong><small>{source.pageCount} {language === "zh" ? "页" : "pages"}</small></div>
         <div className="source-buttons">
+          <label className="replace">{language === "zh" ? "替换" : "Replace"}
+            <input disabled={busy} type="file" accept=".pdf,application/pdf" onChange={e => {
+              const file = e.target.files?.[0];
+              if (file) onReplace(source.id, file);
+              e.target.value = "";
+            }}/>
+          </label>
           <button type="button" disabled={busy || index === 0} aria-label={`${copy.moveUp}: ${source.file.name}`} onClick={() => move(index, index - 1)}>↑</button>
           <button type="button" disabled={busy || index === sources.length - 1} aria-label={`${copy.moveDown}: ${source.file.name}`} onClick={() => move(index, index + 1)}>↓</button>
           <button type="button" disabled={busy} aria-label={`${copy.remove}: ${source.file.name}`} onClick={() => onChange(sources.filter((item) => item.id !== source.id))}>×</button>
