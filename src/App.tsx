@@ -1,3 +1,4 @@
+import { Desktop } from "./components/Desktop";
 import { SettingsMenu, Rail, PaperOptions, NoteCards } from "./components/Tools";
 import { Convert } from "./components/Convert";
 import { noteConfig } from "./utils/paper";
@@ -293,6 +294,7 @@ export default function App() {
             <button className="secondary-button" disabled={busy} onClick={() => save("template")}>{zh ? "保存模板" : "Save template"}</button>
             <button className="primary-button" disabled={busy || !merged} onClick={() => save("draft")}>{zh ? "暂存" : "Save draft"}</button>
           </>}
+          <Desktop zh={zh}/>
           <SettingsMenu zh={zh}/>
         </div>
       </header>
@@ -365,3 +367,4 @@ export default function App() {
     </div>
   );
 }
+

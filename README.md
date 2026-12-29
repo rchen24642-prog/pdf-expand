@@ -1,4 +1,44 @@
-# PDF Expansion Tool
+# PDF Expand
+
+## Mac 和 Windows 安装
+
+1. 用桌面 Chrome 打开部署后的 HTTPS 地址，首次需要联网。右上角「安装应用」可查看准备状态和安装入口。若浏览器未提供弹窗，可通过 Chrome 菜单「投放、保存和分享」→「将网页安装为应用」安装。
+2. 看到「已可离线使用」后，关闭网页，从应用列表重新启动。可以将它固定到 Mac 程序坞或 Windows 任务栏。用「文件」追加 PDF、拖动排序、替换新版，最后下载合并文件。
+3. 需要继续编辑时手动点「暂存」。看到更新提示后先暂存，关闭所有旧窗口和标签页再打开。首次打开和获取更新需要联网。
+
+## 文件与数据
+
+| 位置 | 负责什么 |
+| --- | --- |
+| index.html、src/main.tsx | 浏览器入口，加载界面和样式 |
+| src/App.tsx | 协调当前文件、合并顺序、模板、暂存和语言 |
+| src/components/ | EmptyState 是文件库，SourceList 管文件排序与替换，PdfWorkspace 管选页和导出，PdfDocumentView 管阅读和网格，PdfPageFrame 画每张纸 |
+| src/components/Tools.tsx、ControlPanel.tsx、Convert.tsx | 纸张、留白、主题和格式转换 |
+| src/utils/loadPdfSource.ts、mergePdf.ts、pdfOutline.ts | 读取原稿，合并页序，重建嵌套书签和页码映射 |
+| src/utils/paper.ts、sheets.ts、expansion.ts、appearance.ts | 纸型、等间距排版、缩放、留白及样式。预览与导出共用布局计算 |
+| src/utils/exportPdf.ts | 将选页、排版、页码、目录写入新 PDF，保留本地原稿 |
+| src/utils/library.ts | IndexedDB 保存草稿与模板，entries 存索引和样式，sources 只为暂存保存原文件 |
+| public/manifest.webmanifest、public/icon* | 桌面应用名称、启动路径、独立窗口和图标 |
+| src/components/Desktop.tsx、src/sw.js、scripts/build-pwa.mjs | 安装入口、离线缓存和版本更新，构建时自动收集资源并生成 dist/sw.js |
+| tests/ | PDF 工作流和离线缓存测试 |
+| package.json、package-lock.json、vite.config.ts | 命令、锁定的依赖和构建配置 |
+| dist/ | 构建输出，部署时使用。不要手改或放入个人 PDF |
+
+原稿由浏览器读取，不随代码部署。应用资源在 Cache Storage，主题偏好在 localStorage，暂存和模板在 IndexedDB。浏览器、电脑、用户配置或网址不同，数据相互独立。单文件离线版的暂存也不会自动迁移。清除站点数据可能移除以上内容。重要的原稿和导出结果请另存到磁盘。
+
+## 本地开发与验证
+
+使用 Node.js 24 和 npm。在仓库根目录执行以下命令。
+
+```sh
+npm ci
+npm test
+npm run build
+npm run test:pwa
+npm run preview
+```
+
+开发可运行 npm run dev。PWA 注册仅在生产构建打开，使用 localhost 或 HTTPS 访问，直接双击 dist/index.html 无法安装。缓存测试使用模拟网络与缓存接口。真实设备验收时请在联网首次启动后检查离线状态，再断网关闭重开，用两份 PDF 测试合并、暂存和导出。
 
 A focused local MVP for expanding the whitespace around PDF pages.
 

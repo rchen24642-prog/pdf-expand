@@ -156,3 +156,6 @@ body,.viewer-pane,.control-panel,.panel-card,.panel-pane,.rail,.workspace-topbar
 .sheet-count {color:var(--accent-strong);font-size:12px;margin-right:6px}
 .paper-direction button {padding-inline:5px}
 .paper-options .checkbox-row {font-size:14px;min-height:26px}
+.desktop-launch {color:var(--accent-strong);font-weight:500}
+.desktop p {margin:0;line-height:1.7}
+@media(max-width:1050px){.desktop-launch span {display:none}}

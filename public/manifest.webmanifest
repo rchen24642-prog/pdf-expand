@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "PDF Expand",
+  "short_name": "PDF Expand",
+  "description": "合并讲义、预留笔记空间并排版导出 PDF",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6558d3",
+  "icons": [
+    {"src":"./icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"./icon-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}
