@@ -125,9 +125,17 @@ export async function createAdjustedPdf(
     const inputs = numbers.map(number => {
       const source=sourcePages[number-1];
       const angle=(source.getRotation().angle%360+360)%360;
-      const {width,height}=source.getSize();
+      // PDF.js previews the visible CropBox intersected with the MediaBox.
+      const media=source.getMediaBox(), crop=source.getCropBox();
+      let left=Math.max(media.x,crop.x), bottom=Math.max(media.y,crop.y);
+      let right=Math.min(media.x+media.width,crop.x+crop.width);
+      let top=Math.min(media.y+media.height,crop.y+crop.height);
+      if(right<=left || top<=bottom){
+        left=media.x; bottom=media.y; right=left+media.width; top=bottom+media.height;
+      }
+      const width=right-left,height=top-bottom;
       const metrics=angle%180 ? {width:height,height:width} : {width,height};
-      return {source,angle,metrics};
+      return {source,angle,metrics,bounds:{left,bottom,right,top}};
     });
     const sheet=sheetLayout(inputs.map(input=>input.metrics),config);
     const {width,height}=sheet;
@@ -140,12 +148,12 @@ export async function createAdjustedPdf(
       page.drawLine({start:{x:x1,y:height-y1},end:{x:x2,y:height-y2},
         color:rgb(.37,.42,.56),thickness:1,opacity:.75});
     }
-    for (const [j,{source,angle}] of inputs.entries()) {
+    for (const [j,{source,angle,bounds}] of inputs.entries()) {
       const box=sheet.boxes[j];
       const rect={...box,y:height-box.y-box.height};
       page.drawRectangle({...rect,color:rgb(1,1,1)});
       if(source.node.Contents()){
-        const embedded=await outputPdf.embedPage(source);
+        const embedded=await outputPdf.embedPage(source,bounds);
         page.drawPage(embedded,{
           x:rect.x+([180,270].includes(angle)?rect.width:0),
           y:rect.y+([90,180].includes(angle)?rect.height:0),

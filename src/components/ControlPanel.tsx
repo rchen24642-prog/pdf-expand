@@ -172,6 +172,12 @@ export function ControlPanel({
           </label>
         </div>
 
+        <small className="section-copy">
+          {config.paper
+            ? (language==="zh"?"固定纸张设置的是最小边距，等比排版可能增加留白。":"Fixed sheets use minimum margins. Fitting can add extra space.")
+            : (language==="zh"?"从原稿页面边缘算起。左右按原宽，上下按原高。":"From the page edge. Percentages use the original width or height.")}
+          {config.numberPages && (language==="zh"?" 页码要求底边至少 9 mm。":" Numbering reserves at least 9 mm below.")}
+        </small>
         <div className="input-grid">
           {sideFields.map((field) => (
             <label className="field" key={field.key}>
@@ -180,7 +186,7 @@ export function ControlPanel({
                 <input
                   type="number"
                   min="0"
-                  step="1"
+                  step="any"
                   value={config[field.key]}
                   onChange={(event) =>
                     onSideChange(field.key, parseNumericValue(event))

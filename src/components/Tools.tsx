@@ -80,7 +80,7 @@ export function PaperOptions({zh,c,change}:{zh:boolean;c:ExpansionConfig;change:
   return <div className="paper-options">
     <label className="field">{zh?"成品纸张":"Output paper"}
       <select value={c.paper??""} onChange={e=>patch({paper:e.target.value as Paper||undefined,
-        mode:"fit-frame",note:e.target.value?c.note:undefined,perSheet:e.target.value?n:1})}>
+        mode:e.target.value?"fit-frame":"keep-content",note:e.target.value?c.note:undefined,perSheet:e.target.value?n:1})}>
         <option value="" disabled={n>1}>{zh?"按原稿自由扩展":"Flexible"}</option>
         {Object.entries(papers).map(([name,dims])=><option key={name} value={name}>{name}　{(wide?[...dims].reverse():dims).join(" × ")} mm</option>)}
       </select>

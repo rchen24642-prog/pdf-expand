@@ -64,7 +64,7 @@ test("selected export retains source headings when the source's first page is om
   const merged = await mergePdfSources([first, second]);
   const bytes = await createAdjustedPdf(merged.file, { ...DEFAULT_CONFIG, mode: "keep-content", unit: "px", left: 20, top: 10, right: 30, bottom: 40 }, DEFAULT_APPEARANCE, [2, 4], merged.outline);
   const pdf = await PDFDocument.load(bytes);
-  assert.deepEqual(pdf.getPages().map((page) => [page.getWidth(), page.getHeight()]), [[370, 450], [570, 450]]);
+  assert.deepEqual(pdf.getPages().map((page) => [page.getWidth(), page.getHeight()]), [[357.5, 437.5], [557.5, 437.5]]);
   const nodes = outlines(pdf);
   assert.deepEqual(nodes.map((node) => [node.title, node.pageNumber]), [["Alpha", 1], ["Beta", 2]]);
   assert.equal(nodes[0].children[0].pageNumber, 1);
@@ -84,7 +84,7 @@ test("fit-frame uses exact margins and exports all pages with patterns and borde
   const pdf = await PDFDocument.load(bytes);
   assert.equal(pdf.getPageCount(), 5);
   assert.equal(pdf.getPage(0).getWidth(), 300);
-  assert.ok(Math.abs(pdf.getPage(0).getHeight() - (400 * (260 / 300) + 30)) < .001);
+  assert.ok(Math.abs(pdf.getPage(0).getHeight() - (400 * (270 / 300) + 22.5)) < .001);
   assert.equal(outlines(pdf).length, 2);
 });
 
@@ -102,7 +102,7 @@ test("omitted sections are removed, parent headings survive selected descendants
 });
 
 
-const { sheetLayout, groups, pageLabel } = await import("../src/utils/sheets.ts");
+const { sheetLayout, groups, pageLabel, outerMargins } = await import("../src/utils/sheets.ts");
 const { noteConfig, papers, mm } = await import("../src/utils/paper.ts");
 
 test("paper presets keep physical size, fit the source and reject impossible margins", async () => {
@@ -170,4 +170,44 @@ test("selected pages are grouped before numbering and remapping nested bookmarks
   assert.equal(nodes[1].pageNumber,2);
   const full=sheetLayout([{width:320,height:200},{width:320,height:200}],config);
   assert.deepEqual(full.boxes[0],sheetLayout([{width:320,height:200}],config).boxes[0]);
+});
+
+test("free expansion preserves four independent edges at every scale and mode",()=>{
+  for(const mode of ["keep-content","fit-frame"]) for(const scalePercent of [10,80,100]) {
+    for (const unit of ["%","px"]) {
+      const config={...DEFAULT_CONFIG,mode,unit,top:5,right:20,bottom:10,left:0,scalePercent};
+      const sheet=sheetLayout([{width:640,height:360}],config);
+      const actual=outerMargins(sheet);
+      const expected=unit==="%"?[18,128,36,0]:[3.75,15,7.5,0];
+      Object.values(actual).forEach((pt,i)=>assert.ok(Math.abs(pt-expected[i])<1e-6));
+      assert.equal(sheet.boxes[0].x,0);
+    }
+  }
+});
+
+test("adding one edge grows just that dimension, unless a footer is required",()=>{
+  const m=[{width:640,height:360}];
+  const c={...DEFAULT_CONFIG,right:20};
+  assert.deepEqual([sheetLayout(m,c).width,sheetLayout(m,c).height],[768,360]);
+  const numbered=outerMargins(sheetLayout(m,{...c,numberPages:true}));
+  assert.ok(Math.abs(numbered.bottom-9*mm)<1e-6);
+  assert.equal(numbered.left,0);
+  assert.equal(numbered.right,128);
+  assert.equal(outerMargins(sheetLayout(m,{...c,numberPages:true,bottom:20})).bottom,72);
+});
+
+test("export uses the visible crop box and respects page rotation",async()=>{
+  const {degrees}=await import("pdf-lib");
+  const pdf=await PDFDocument.create();
+  for(const rotation of [0,90,180,270]){
+    const p=pdf.addPage([720,480]);
+    p.drawRectangle({x:40,y:60,width:640,height:360,color:rgb(1,0,0)});
+    p.setCropBox(40,60,640,360);
+    p.setRotation(degrees(rotation));
+  }
+  const file=new File([await pdf.save()],"crop.pdf");
+  const out=await PDFDocument.load(await createAdjustedPdf(file,
+    {...DEFAULT_CONFIG,unit:"px",left:8,right:16,top:12,bottom:24},DEFAULT_APPEARANCE));
+  assert.deepEqual(out.getPages().map(p=>[p.getWidth(),p.getHeight()]),
+    [[658,387],[378,667],[658,387],[378,667]]);
 });

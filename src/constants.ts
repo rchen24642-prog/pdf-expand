@@ -1,7 +1,7 @@
 import type { AppearanceConfig, ExpansionConfig, PresetId } from "./types";
 
 export const DEFAULT_CONFIG: ExpansionConfig = {
-  mode: "fit-frame",
+  mode: "keep-content",
   unit: "%",
   top: 0,
   right: 0,

@@ -102,9 +102,13 @@ Formula:
 - `totalWidth = left + pdfWidth + right`
 - `totalHeight = top + pdfHeight + bottom`
 
+### 自由扩展的四边计算
+
+默认「向外加边」。以 PDF 的可见页面边缘为起点，原稿已有的白边仍属于原稿。左右百分比乘原稿宽度，上下百分比乘原稿高度。改变原稿大小时，外框随内容改变，四边不额外分摊缩放产生的空间。「缩小原稿」模式也使用相同的边距基准。设置成品页码时底部最少保留 9 mm。固定纸张仍按最小边距等比排版。实际外边距显示在阅读预览上方，单位为 mm。
+
 ### Units
 
-- `px` uses the exact pixel values entered in the controls.
+- Both paper modes convert CSS pixels to PDF points at 0.75 pt per px.
 - `%` resolves left/right against page width and top/bottom against page height.
 
 ## Reading flow

@@ -30,7 +30,7 @@ function matchesPreset(config: ExpansionConfig, presetId: PresetId): boolean {
   const preset = PRESETS[presetId];
 
   return (
-    config.mode === preset.mode &&
+
     config.unit === preset.unit &&
     config.top === preset.top &&
     config.right === preset.right &&
@@ -224,7 +224,8 @@ export default function App() {
   };
 
   const handlePresetChange = (nextPresetId: PresetId) => {
-    setConfig({...config,...PRESETS[nextPresetId],note:undefined});
+    setConfig({...config,...PRESETS[nextPresetId],mode:config.mode,note:undefined});
+    setLinkAllSides(false);
   };
 
   const handleReset = () => {
@@ -367,4 +368,3 @@ export default function App() {
     </div>
   );
 }
-

@@ -2,7 +2,8 @@ import { forwardRef, useState } from "react";
 import { Page } from "react-pdf";
 import type { AppearanceConfig, ExpansionConfig, Language, PageMetrics } from "../types";
 import { getExpansionAreaStyle } from "../utils/appearance";
-import { pageLabel, sheetLayout } from "../utils/sheets";
+import { mm } from "../utils/paper";
+import { outerMargins, pageLabel, sheetLayout } from "../utils/sheets";
 
 type Props = {
   numbers: number[];
@@ -30,15 +31,20 @@ export const PdfPageFrame = forwardRef<HTMLElement, Props>(function PdfPageFrame
   }
   const {width,height}=sheet;
   const ratio=zoom*Math.min(Math.min(860,Math.max(260,availableWidth-62))/width,
-    config.paper?Math.max(320,availableHeight-90)/height:Infinity);
+    config.paper?Math.max(320,availableHeight-118)/height:Infinity);
   const background=getExpansionAreaStyle({...appearance,
     gridSize:appearance.gridSize*ratio,lineSpacing:appearance.lineSpacing*ratio});
+  const edges=outerMargins(sheet);
+  const distances=Object.values(edges).map(pt=>(pt/mm).toFixed(1)).join(" / ");
   const label=pageLabel(config,index,sheet);
   return <article ref={ref} className="page-card" data-page-number={numbers[0]}>
     <div className="page-card-header">
       <span>{zh?"第 "+(index+1)+" 张":"Sheet "+(index+1)}</span>
       <span>{zh?"原稿 ":"Source "}{numbers.join(", ")}</span>
     </div>
+    {numbers.every(n=>sizes[n]) && <small style={{fontSize:12,color:"var(--muted)",maxWidth:width*ratio}}>
+      {zh?"实际边距（上 / 右 / 下 / 左）":"Margins (T / R / B / L) "}{distances} mm
+    </small>}
     <div className="expanded-canvas" style={{position:"relative",background:"white",
       width:width*ratio,height:height*ratio,display:"block"}}>
       <div style={{...background,position:"absolute",inset:0,backgroundPosition:"left bottom"}}/>

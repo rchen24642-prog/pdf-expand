@@ -1,5 +1,5 @@
 import type { ExpansionConfig, PageMetrics } from "../types";
-import { getFitFrameLayout, getKeepContentLayout } from "./expansion";
+import { getFitFrameLayout, getKeepContentLayout, pointsPerPixel } from "./expansion";
 import { mm, papers, rules, type Rule } from "./paper";
 
 export function capacity(c:Pick<ExpansionConfig,"perSheet">) {
@@ -25,18 +25,17 @@ export function sheetLayout(metrics:PageMetrics[], c:ExpansionConfig):Sheet {
     const l=c.mode==="fit-frame"
       ? getFitFrameLayout(first.width,first.height,first,c)
       : getKeepContentLayout(first.width,first,c);
-    const width=l.mode==="fit-frame"?l.frameWidth:l.totalWidth;
-    const height=l.mode==="fit-frame"?l.frameHeight:l.totalHeight;
-    return {width,height:height+Math.max(0,foot-l.expansion.bottom),lines:[],boxes:[{
-      x:l.expansion.left+l.renderedPdfWidth*(1-scale)/2,
-      y:l.expansion.top+l.renderedPdfHeight*(1-scale)/2,
-      width:l.renderedPdfWidth*scale,height:l.renderedPdfHeight*scale,
-    }]};
+    // Only the content scales. Free paper follows its bounding box so scaling
+    // cannot create additional space on any side, including a zero margin.
+    const {left,top,right,bottom}=l.expansion;
+    const box={x:left,y:top,width:l.renderedPdfWidth*scale,height:l.renderedPdfHeight*scale};
+    return {width:left+box.width+right,height:top+box.height+Math.max(bottom,foot),
+      lines:[],boxes:[box]};
   }
   const [short,long]=papers[c.paper??"A4"];
   const wide=c.orientation==="landscape" || (c.orientation==="auto" && first.width>first.height);
   const width=(wide?long:short)*mm, height=(wide?short:long)*mm;
-  const margin=(value:number,length:number)=>c.unit==="%"?value*length/100:value*.75;
+  const margin=(value:number,length:number)=>c.unit==="%"?value*length/100:value*pointsPerPixel;
   const left=Math.max(c.note==="binder"?15*mm:0,margin(c.left,width));
   const top=margin(c.top,height);
   const bottom=Math.max(foot,margin(c.bottom,height));
@@ -82,4 +81,15 @@ export function pageLabel(c:ExpansionConfig,index:number,sheet:PageMetrics) {
   return {text:String((c.numberStart??1)+index),align,
     x:align==="left"?inset:align==="right"?sheet.width-inset:sheet.width/2,
     y:sheet.height-footer/2};
+}
+
+// Actual outer margins, including unused slots and any reserved footer.
+export function outerMargins(sheet:Sheet){
+  const {width,height,boxes}=sheet;
+  return {
+    top:Math.min(...boxes.map(b=>b.y)),
+    right:Math.max(0,width-Math.max(...boxes.map(b=>b.x+b.width))),
+    bottom:Math.max(0,height-Math.max(...boxes.map(b=>b.y+b.height))),
+    left:Math.min(...boxes.map(b=>b.x)),
+  };
 }
