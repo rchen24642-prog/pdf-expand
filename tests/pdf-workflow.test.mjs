@@ -100,3 +100,35 @@ test("omitted sections are removed, parent headings survive selected descendants
   assert.equal(nodes[0].pageNumber, 1);
   assert.equal(nodes[0].children[0].pageNumber, 1);
 });
+
+
+const { noteConfig, paperLayout, papers, rules, mm } = await import("../src/utils/paper.ts");
+
+test("paper presets keep physical size, fit the source and reject impossible margins", async () => {
+  const original = await source("handout", [640, 280]);
+  for (const [paper, [w,h]] of Object.entries(papers)) {
+    const config = { ...noteConfig("cornell", DEFAULT_CONFIG), paper, orientation:"auto" };
+    const bytes = await createAdjustedPdf(original.file, config, DEFAULT_APPEARANCE);
+    const pages = (await PDFDocument.load(bytes)).getPages();
+    for (const [i,page] of pages.entries()) {
+      assert.ok(Math.abs(page.getWidth()/mm - (i ? w : h)) < .001);
+      assert.ok(Math.abs(page.getHeight()/mm - (i ? h : w)) < .001);
+    }
+    const layout = paperLayout({width:640,height:400}, config);
+    assert.ok(Math.abs(layout.contentWidth/layout.contentHeight - 1.6) < .001);
+    assert.ok(layout.expansion.bottom >= layout.frameHeight*.47 - .001);
+    assert.equal(rules(layout, "cornell").length, 2);
+    assert.throws(()=>paperLayout({width:640,height:400}, {...config,right:99}),RangeError);
+  }
+});
+
+test("loose leaf keeps at least 15 mm of binding space and blank pages can be exported", async () => {
+  const config = {...noteConfig("binder",DEFAULT_CONFIG),left:0,paper:"A5"};
+  const layout = paperLayout({width:600,height:400},config);
+  assert.ok(layout.expansion.left >= 15*mm);
+  assert.equal(rules(layout,"binder")[0][0],15*mm);
+  const doc=await PDFDocument.create();
+  doc.addPage([600,400]);
+  const bytes=await createAdjustedPdf(new File([await doc.save()],"blank.pdf"),config,DEFAULT_APPEARANCE);
+  assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
+});

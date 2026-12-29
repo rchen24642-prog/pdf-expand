@@ -13,6 +13,8 @@ import type {
 
 type ControlPanelProps = {
   documentControls: ReactNode;
+  tab: number;
+  paperControls: ReactNode;
   config: ExpansionConfig;
   appearance: AppearanceConfig;
   linkAllSides: boolean;
@@ -66,7 +68,7 @@ function parseNumericValue(event: ChangeEvent<HTMLInputElement>): number {
 }
 
 export function ControlPanel({
-  documentControls,
+  documentControls, tab, paperControls,
   config,
   appearance,
   linkAllSides,
@@ -93,10 +95,12 @@ export function ControlPanel({
   };
 
   return (
-    <div className="control-panel">
-      {documentControls}
+    <div className="control-panel" hidden={tab===1}>
+      {tab===0 && documentControls}
+      {tab===2 && <>
       <h2>{language === "zh" ? "留白设置" : "Page layout"}</h2>
-      <section className="panel-card">
+      {paperControls}
+      <section hidden={!!config.paper} className="panel-card">
         <div className="section-head">
           <span className="label-title">{copy.expansionMode}</span>
           <p className="section-copy">{copy.modeDescription}</p>
@@ -193,7 +197,8 @@ export function ControlPanel({
         </button>
       </section>
 
-      <section className="panel-card">
+      </>}
+      <section hidden={tab!==3} className="panel-card">
         <div className="section-head">
           <span className="label-title">{copy.appearance}</span>
         </div>
@@ -291,7 +296,7 @@ export function ControlPanel({
         ) : null}
       </section>
 
-      <section className="panel-card">
+      <section hidden={tab!==4} className="panel-card">
         <div className="section-head">
           <span className="label-title">{copy.pdfBorder}</span>
         </div>

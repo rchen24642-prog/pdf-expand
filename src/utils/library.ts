@@ -10,6 +10,7 @@ export type Entry = Layout & {
   kind: "draft" | "template";
   updated: number;
   pages: number;
+  cover?: string;
 };
 
 // Keep the index lightweight. Opening the library never reads the PDF blobs.

@@ -27,6 +27,9 @@ export type MergedPdf = {
 };
 
 export type ExpansionConfig = {
+  paper?: Paper;
+  orientation?: "portrait" | "landscape" | "auto";
+  note?: Note;
   mode: ExpansionMode;
   unit: ExpansionUnit;
   top: number;
@@ -59,3 +62,7 @@ export type AppearanceConfig = {
   borderWidth: number;
   borderStyle: BorderStyle;
 };
+
+
+export type Paper = "A3" | "A4" | "A5" | "B5" | "JIS B5" | "Letter";
+export type Note = "cornell" | "binder" | "grid" | "ruled";

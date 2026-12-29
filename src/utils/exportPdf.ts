@@ -1,3 +1,4 @@
+import { paperLayout, rules } from "./paper";
 import {
   PDFDocument,
   rgb,
@@ -48,7 +49,7 @@ function drawWhitespacePattern(
     for (
       let currentX = x;
       currentX <= x + width;
-      currentX += appearance.gridSize
+      currentX += Math.max(4,appearance.gridSize)
     ) {
       page.drawLine({
         start: { x: currentX, y },
@@ -62,7 +63,7 @@ function drawWhitespacePattern(
     for (
       let currentY = y;
       currentY <= y + height;
-      currentY += appearance.gridSize
+      currentY += Math.max(4,appearance.gridSize)
     ) {
       page.drawLine({
         start: { x, y: currentY },
@@ -78,7 +79,7 @@ function drawWhitespacePattern(
     for (
       let currentY = y;
       currentY <= y + height;
-      currentY += appearance.lineSpacing
+      currentY += Math.max(4,appearance.lineSpacing)
     ) {
       page.drawLine({
         start: { x, y: currentY },
@@ -127,7 +128,7 @@ export async function createAdjustedPdf(
     };
 
     const layout =
-      config.mode === "fit-frame"
+      config.paper ? paperLayout(metrics, config) : config.mode === "fit-frame"
         ? getFitFrameLayout(metrics.width, metrics.height, metrics, config)
         : getKeepContentLayout(metrics.width, metrics, config);
 
@@ -197,6 +198,13 @@ export async function createAdjustedPdf(
       }
     }
 
+    if (config.paper && layout.mode === "fit-frame") {
+      for (const [x1,y1,x2,y2] of rules(layout,config.note)) {
+        page.drawLine({ start:{x:x1,y:totalHeight-y1}, end:{x:x2,y:totalHeight-y2},
+          color:rgb(.37,.42,.56), thickness:1, opacity:.75 });
+      }
+    }
+    if (!sourcePage.node.Contents()) continue;
     const embeddedPage = await outputPdf.embedPage(sourcePage);
 
     page.drawRectangle({

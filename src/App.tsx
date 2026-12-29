@@ -1,3 +1,7 @@
+import { SettingsMenu, Rail, PaperOptions, NoteCards } from "./components/Tools";
+import { Convert } from "./components/Convert";
+import { noteConfig } from "./utils/paper";
+import type { Note } from "./types";
 import { useEffect, useMemo, useState } from "react";
 import { getSources, listEntries, removeEntry, saveEntry, type Entry } from "./utils/library";
 import { ControlPanel } from "./components/ControlPanel";
@@ -56,6 +60,17 @@ export default function App() {
   const presetId = useMemo(() => getPresetId(config), [config]);
   const copy = messages[language];
   const file = merged?.file ?? null;
+  const [tab,setTab]=useState(2);
+  const [convert,setConvert]=useState(false);
+  function applyNote(note:Note){
+    setConfig(noteConfig(note,config));
+    setAppearance({...DEFAULT_APPEARANCE,whitespacePattern:note==="grid"?"grid":"lines",
+      whitespaceColor:note==="grid"?"#f6f4ff":"#fbfcff",whitespaceOpacity:100,lineSpacing:20,gridSize:14});
+    setLinkAllSides(false);
+    setTab(2);
+    setHome(false);
+    setNotice("");
+  }
   const [home, setHome] = useState(true);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [saving, setSaving] = useState(false);
@@ -81,6 +96,7 @@ export default function App() {
     setNotice("");
     setDraftName("");
     handleReset();
+    setConfig(DEFAULT_CONFIG);
     setHome(false);
   };
 
@@ -95,7 +111,17 @@ export default function App() {
         !confirm(zh ? "覆盖已有的「" + name + "」？" : "Overwrite " + name + "?")) return;
     setSaving(true);
     try {
-      await saveEntry({ kind, name, updated: Date.now(), config, appearance, linkAllSides,
+      const canvas = document.querySelector<HTMLCanvasElement>(".pdf-surface canvas,.grid-thumb-canvas canvas");
+      let cover: string | undefined;
+      if (draft && canvas?.width && canvas.height) {
+        const thumbnail = document.createElement("canvas");
+        const scale = Math.min(400/canvas.width,280/canvas.height);
+        thumbnail.width = canvas.width*scale;
+        thumbnail.height = canvas.height*scale;
+        thumbnail.getContext("2d")?.drawImage(canvas,0,0,thumbnail.width,thumbnail.height);
+        cover = thumbnail.toDataURL("image/jpeg",.85);
+      }
+      await saveEntry({ cover, kind, name, updated: Date.now(), config, appearance, linkAllSides,
         pages: draft ? merged!.pageCount : 0 }, sources);
       if (draft) setDraftName(name);
       setEntries(await listEntries());
@@ -197,11 +223,11 @@ export default function App() {
   };
 
   const handlePresetChange = (nextPresetId: PresetId) => {
-    setConfig(PRESETS[nextPresetId]);
+    setConfig({...PRESETS[nextPresetId],paper:config.paper,orientation:config.orientation});
   };
 
   const handleReset = () => {
-    setConfig(DEFAULT_CONFIG);
+    setConfig({...DEFAULT_CONFIG,paper:config.paper,orientation:config.orientation});
     setAppearance(DEFAULT_APPEARANCE);
     setLinkAllSides(false);
   };
@@ -217,7 +243,7 @@ export default function App() {
   ) => {
     setAppearance((current) => ({
       ...current,
-      [key]: value,
+      [key]: key==="gridSize" || key==="lineSpacing" ? Math.max(4,value) : value,
     }));
   };
 
@@ -267,16 +293,19 @@ export default function App() {
             <button className="secondary-button" disabled={busy} onClick={() => save("template")}>{zh ? "保存模板" : "Save template"}</button>
             <button className="primary-button" disabled={busy || !merged} onClick={() => save("draft")}>{zh ? "暂存" : "Save draft"}</button>
           </>}
+          <SettingsMenu zh={zh}/>
         </div>
       </header>
-      {(notice || (home && (documentError || busy))) && <div role="status" className="notice">
-        {home && busy ? copy.processing : home && documentError ? copy.importError : notice}
+      {convert && <Convert layout={{config,appearance,linkAllSides}} current={file} zh={zh} close={()=>setConvert(false)}/>}
+      {(notice || (documentError && tab!==0) || (home && (documentError || busy))) && <div role="status" className="notice">
+        {home && busy ? copy.processing : documentError ? copy.importError : notice}
         <button className="text-button" onClick={() => { setNotice(""); setDocumentError(false); }}>×</button>
       </div>}
       {home && <EmptyState zh={zh} busy={busy} entries={entries} hasFiles={!!sources.length}
         onOpen={open} onDelete={discard} onFileChange={handleFileChange}
-        onPreset={id => { handlePresetChange(id); setHome(false); setNotice(""); }} />}
-      <main className="app-layout" hidden={home}>
+        convert={()=>setConvert(true)} applyNote={applyNote} onPreset={id => { handlePresetChange(id); setHome(false); setNotice(""); }} />}
+      <main className={"app-layout"+(tab===-1?" collapsed":"")} hidden={home}>
+        <Rail tab={tab} setTab={setTab} zh={zh} convert={()=>setConvert(true)}/>
         <section className="viewer-pane" aria-label="PDF viewer">
           {file && merged ? (
             <PdfWorkspace
@@ -301,8 +330,15 @@ export default function App() {
           )}
         </section>
 
-        <aside className="panel-pane">
+        <aside className="panel-pane" hidden={tab===-1}>
+          {tab===1 && <div className="templates"><h2>{zh?"笔记模板":"Note templates"}</h2>
+            <NoteCards zh={zh} apply={applyNote}/>
+            <h2>{zh?"我的模板":"My templates"}</h2>
+            {entries.filter(e=>e.kind==="template").map(e=><button className="secondary-button" key={e.name} onClick={()=>open(e)}>{e.name}</button>)}
+          </div>}
           <ControlPanel
+            tab={tab}
+            paperControls={<PaperOptions zh={zh} c={config} change={setConfig}/>}
             language={language}
             documentControls={<SourceList sources={sources} language={language} busy={busy}
               error={documentError ? copy.importError : ""} onAdd={handleFileChange} onReplace={(id, file) => handleFileChange([file], id)}
