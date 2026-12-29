@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/pdf-workflow.test.mjs",
+    "test:pwa": "node --test tests/pwa.test.mjs",
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-pwa.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "dompurify": "^3.4.0",
+    "fflate": "^0.8.2",
     "jspdf": "^4.2.1",
+    "lucide-react": "^0.468.0",
     "pdf-lib": "^1.17.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

@@ -1,5 +1,6 @@
+import { capacity, groups, pageLabel, sheetLayout } from "./sheets";
 import {
-  PDFDocument,
+  PDFDocument, StandardFonts, degrees,
   rgb,
   setDashPattern,
   pushGraphicsState,
@@ -8,7 +9,7 @@ import {
 import type { AppearanceConfig, ExpansionConfig, PdfOutline } from "../types";
 import { remapOutline, writeOutline } from "./pdfOutline";
 import { getBorderDash } from "./appearance";
-import { getFitFrameLayout, getKeepContentLayout } from "./expansion";
+
 
 function sanitizeFilename(fileName: string): string {
   const trimmed = fileName.replace(/\.pdf$/i, "");
@@ -48,7 +49,7 @@ function drawWhitespacePattern(
     for (
       let currentX = x;
       currentX <= x + width;
-      currentX += appearance.gridSize
+      currentX += Math.max(4,appearance.gridSize)
     ) {
       page.drawLine({
         start: { x: currentX, y },
@@ -62,7 +63,7 @@ function drawWhitespacePattern(
     for (
       let currentY = y;
       currentY <= y + height;
-      currentY += appearance.gridSize
+      currentY += Math.max(4,appearance.gridSize)
     ) {
       page.drawLine({
         start: { x, y: currentY },
@@ -78,7 +79,7 @@ function drawWhitespacePattern(
     for (
       let currentY = y;
       currentY <= y + height;
-      currentY += appearance.lineSpacing
+      currentY += Math.max(4,appearance.lineSpacing)
     ) {
       page.drawLine({
         start: { x, y: currentY },
@@ -119,125 +120,64 @@ export async function createAdjustedPdf(
     throw new Error("Invalid page selection");
   }
 
-  for (const pageNumber of pageNumbers) {
-    const sourcePage = sourcePages[pageNumber - 1];
-    const metrics = {
-      width: sourcePage.getWidth(),
-      height: sourcePage.getHeight(),
-    };
-
-    const layout =
-      config.mode === "fit-frame"
-        ? getFitFrameLayout(metrics.width, metrics.height, metrics, config)
-        : getKeepContentLayout(metrics.width, metrics, config);
-
-    const totalWidth =
-      layout.mode === "fit-frame" ? layout.frameWidth : layout.totalWidth;
-    const totalHeight =
-      layout.mode === "fit-frame" ? layout.frameHeight : layout.totalHeight;
-    const contentX = layout.expansion.left;
-    const contentY = totalHeight - layout.expansion.top - layout.renderedPdfHeight;
-    const contentRight = contentX + layout.renderedPdfWidth;
-
-    const page = outputPdf.addPage([totalWidth, totalHeight]);
-    const { red, green, blue } = hexToRgb(appearance.whitespaceColor);
-
-    page.drawRectangle({
-      x: 0,
-      y: 0,
-      width: totalWidth,
-      height: totalHeight,
-      color: rgb(red, green, blue),
-      opacity: appearance.whitespaceOpacity / 100,
+  const font = config.numberPages ? await outputPdf.embedFont(StandardFonts.Helvetica) : null;
+  for (const [i, numbers] of groups(pageNumbers,config).entries()) {
+    const inputs = numbers.map(number => {
+      const source=sourcePages[number-1];
+      const angle=(source.getRotation().angle%360+360)%360;
+      // PDF.js previews the visible CropBox intersected with the MediaBox.
+      const media=source.getMediaBox(), crop=source.getCropBox();
+      let left=Math.max(media.x,crop.x), bottom=Math.max(media.y,crop.y);
+      let right=Math.min(media.x+media.width,crop.x+crop.width);
+      let top=Math.min(media.y+media.height,crop.y+crop.height);
+      if(right<=left || top<=bottom){
+        left=media.x; bottom=media.y; right=left+media.width; top=bottom+media.height;
+      }
+      const width=right-left,height=top-bottom;
+      const metrics=angle%180 ? {width:height,height:width} : {width,height};
+      return {source,angle,metrics,bounds:{left,bottom,right,top}};
     });
-
-    if (appearance.whitespacePattern !== "none") {
-      if (layout.expansion.top > 0) {
-        drawWhitespacePattern(
-          page,
-          0,
-          totalHeight - layout.expansion.top,
-          totalWidth,
-          layout.expansion.top,
-          appearance,
-        );
+    const sheet=sheetLayout(inputs.map(input=>input.metrics),config);
+    const {width,height}=sheet;
+    const page=outputPdf.addPage([width,height]);
+    const fill=hexToRgb(appearance.whitespaceColor);
+    page.drawRectangle({x:0,y:0,width,height,color:rgb(fill.red,fill.green,fill.blue),
+      opacity:appearance.whitespaceOpacity/100});
+    drawWhitespacePattern(page,0,0,width,height,appearance);
+    for (const [x1,y1,x2,y2] of sheet.lines) {
+      page.drawLine({start:{x:x1,y:height-y1},end:{x:x2,y:height-y2},
+        color:rgb(.37,.42,.56),thickness:1,opacity:.75});
+    }
+    for (const [j,{source,angle,bounds}] of inputs.entries()) {
+      const box=sheet.boxes[j];
+      const rect={...box,y:height-box.y-box.height};
+      page.drawRectangle({...rect,color:rgb(1,1,1)});
+      if(source.node.Contents()){
+        const embedded=await outputPdf.embedPage(source,bounds);
+        page.drawPage(embedded,{
+          x:rect.x+([180,270].includes(angle)?rect.width:0),
+          y:rect.y+([90,180].includes(angle)?rect.height:0),
+          width:angle%180?rect.height:rect.width,
+          height:angle%180?rect.width:rect.height,
+          rotate:degrees(-angle),
+        });
       }
-
-      if (layout.expansion.bottom > 0) {
-        drawWhitespacePattern(
-          page,
-          0,
-          0,
-          totalWidth,
-          layout.expansion.bottom,
-          appearance,
-        );
-      }
-
-      if (layout.expansion.left > 0) {
-        drawWhitespacePattern(
-          page,
-          0,
-          contentY,
-          layout.expansion.left,
-          layout.renderedPdfHeight,
-          appearance,
-        );
-      }
-
-      if (layout.expansion.right > 0) {
-        drawWhitespacePattern(
-          page,
-          contentRight,
-          contentY,
-          layout.expansion.right,
-          layout.renderedPdfHeight,
-          appearance,
-        );
+      if(appearance.borderEnabled && appearance.borderWidth>0){
+        const color=hexToRgb(appearance.borderColor);
+        const restore=applyDashPattern(page,getBorderDash(appearance.borderStyle));
+        page.drawRectangle({...rect,borderColor:rgb(color.red,color.green,color.blue),
+          borderWidth:appearance.borderWidth,borderOpacity:appearance.borderOpacity/100,opacity:0});
+        restore();
       }
     }
-
-    const embeddedPage = await outputPdf.embedPage(sourcePage);
-
-    page.drawRectangle({
-      x: contentX,
-      y: contentY,
-      width: layout.renderedPdfWidth,
-      height: layout.renderedPdfHeight,
-      color: rgb(1, 1, 1),
-      opacity: 1,
-    });
-
-    page.drawPage(embeddedPage, {
-      x: contentX,
-      y: contentY,
-      width: layout.renderedPdfWidth,
-      height: layout.renderedPdfHeight,
-    });
-
-    if (appearance.borderEnabled && appearance.borderWidth > 0) {
-      const borderRgb = hexToRgb(appearance.borderColor);
-      const restore = applyDashPattern(
-        page,
-        getBorderDash(appearance.borderStyle),
-      );
-
-      page.drawRectangle({
-        x: contentX,
-        y: contentY,
-        width: layout.renderedPdfWidth,
-        height: layout.renderedPdfHeight,
-        borderColor: rgb(borderRgb.red, borderRgb.green, borderRgb.blue),
-        borderOpacity: appearance.borderOpacity / 100,
-        borderWidth: appearance.borderWidth,
-        opacity: 0,
-      });
-
-      restore();
+    if(font){
+      const label=pageLabel(config,i,sheet);
+      const length=font.widthOfTextAtSize(label.text,11);
+      const x=label.x-length*(label.align==="right"?1:label.align==="center"?.5:0);
+      page.drawText(label.text,{x,y:height-label.y-4,font,size:11,color:rgb(.21,.24,.31)});
     }
   }
-
-  writeOutline(outputPdf, remapOutline(outline, pageNumbers));
+  writeOutline(outputPdf,remapOutline(outline,pageNumbers,capacity(config)));
   return outputPdf.save();
 }
 

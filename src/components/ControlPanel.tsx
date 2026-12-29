@@ -9,17 +9,17 @@ import type {
   ExpansionUnit,
   Language,
   PresetId,
-  ReadingFlow,
 } from "../types";
 
 type ControlPanelProps = {
   documentControls: ReactNode;
+  tab: number;
+  paperControls: ReactNode;
   config: ExpansionConfig;
   appearance: AppearanceConfig;
   linkAllSides: boolean;
   presetId: PresetId;
   language: Language;
-  readingFlow: ReadingFlow;
   copy: (typeof messages)[Language];
   onModeChange: (mode: ExpansionMode) => void;
   onUnitChange: (unit: ExpansionUnit) => void;
@@ -29,8 +29,6 @@ type ControlPanelProps = {
   ) => void;
   onPresetChange: (presetId: PresetId) => void;
   onLinkAllSidesChange: (value: boolean) => void;
-  onLanguageChange: (language: Language) => void;
-  onReadingFlowChange: (flow: ReadingFlow) => void;
   onAppearanceNumberChange: (
     key:
       | "whitespaceOpacity"
@@ -70,21 +68,18 @@ function parseNumericValue(event: ChangeEvent<HTMLInputElement>): number {
 }
 
 export function ControlPanel({
-  documentControls,
+  documentControls, tab, paperControls,
   config,
   appearance,
   linkAllSides,
   presetId,
   language,
-  readingFlow,
   copy,
   onModeChange,
   onUnitChange,
   onSideChange,
   onPresetChange,
   onLinkAllSidesChange,
-  onLanguageChange,
-  onReadingFlowChange,
   onAppearanceNumberChange,
   onAppearanceColorChange,
   onPatternChange,
@@ -100,60 +95,12 @@ export function ControlPanel({
   };
 
   return (
-    <div className="control-panel">
-      <div className="panel-head">
-        <p className="eyebrow">{copy.appName}</p>
-        <h1>{copy.appTitle}</h1>
-        <p className="panel-copy">{copy.appDescription}</p>
-      </div>
-
-      <section className="panel-card">
-        <div className="field-row stacked-mobile">
-          <label className="field">
-            <span className="label-title">{copy.language}</span>
-            <div className="segmented-control compact">
-              <button
-                type="button"
-                className={language === "en" ? "is-active" : ""}
-                onClick={() => onLanguageChange("en")}
-              >
-                {copy.english}
-              </button>
-              <button
-                type="button"
-                className={language === "zh" ? "is-active" : ""}
-                onClick={() => onLanguageChange("zh")}
-              >
-                {copy.chinese}
-              </button>
-            </div>
-          </label>
-
-          <label className="field">
-            <span className="label-title">{copy.readingFlow}</span>
-            <div className="segmented-control compact">
-              <button
-                type="button"
-                className={readingFlow === "vertical" ? "is-active" : ""}
-                onClick={() => onReadingFlowChange("vertical")}
-              >
-                {copy.verticalFlow}
-              </button>
-              <button
-                type="button"
-                className={readingFlow === "horizontal" ? "is-active" : ""}
-                onClick={() => onReadingFlowChange("horizontal")}
-              >
-                {copy.horizontalFlow}
-              </button>
-            </div>
-          </label>
-        </div>
-      </section>
-
-      {documentControls}
-
-      <section className="panel-card">
+    <div className="control-panel" hidden={tab===1}>
+      {tab===0 && documentControls}
+      {tab===2 && <>
+      <h2>{language === "zh" ? "留白设置" : "Page layout"}</h2>
+      {paperControls}
+      <section hidden={!!config.paper} className="panel-card">
         <div className="section-head">
           <span className="label-title">{copy.expansionMode}</span>
           <p className="section-copy">{copy.modeDescription}</p>
@@ -225,6 +172,12 @@ export function ControlPanel({
           </label>
         </div>
 
+        <small className="section-copy">
+          {config.paper
+            ? (language==="zh"?"固定纸张设置的是最小边距，等比排版可能增加留白。":"Fixed sheets use minimum margins. Fitting can add extra space.")
+            : (language==="zh"?"从原稿页面边缘算起。左右按原宽，上下按原高。":"From the page edge. Percentages use the original width or height.")}
+          {config.numberPages && (language==="zh"?" 页码要求底边至少 9 mm。":" Numbering reserves at least 9 mm below.")}
+        </small>
         <div className="input-grid">
           {sideFields.map((field) => (
             <label className="field" key={field.key}>
@@ -233,7 +186,7 @@ export function ControlPanel({
                 <input
                   type="number"
                   min="0"
-                  step="1"
+                  step="any"
                   value={config[field.key]}
                   onChange={(event) =>
                     onSideChange(field.key, parseNumericValue(event))
@@ -250,7 +203,8 @@ export function ControlPanel({
         </button>
       </section>
 
-      <section className="panel-card">
+      </>}
+      <section hidden={tab!==3} className="panel-card">
         <div className="section-head">
           <span className="label-title">{copy.appearance}</span>
         </div>
@@ -348,7 +302,7 @@ export function ControlPanel({
         ) : null}
       </section>
 
-      <section className="panel-card">
+      <section hidden={tab!==4} className="panel-card">
         <div className="section-head">
           <span className="label-title">{copy.pdfBorder}</span>
         </div>

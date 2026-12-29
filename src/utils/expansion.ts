@@ -30,6 +30,8 @@ export type KeepContentLayout = {
 
 export type PageLayout = FitFrameLayout | KeepContentLayout;
 
+export const pointsPerPixel = 72 / 96;
+
 const clamp = (value: number) => Math.max(0, value);
 
 export function resolveExpansion(
@@ -38,10 +40,10 @@ export function resolveExpansion(
 ): ResolvedExpansion {
   if (config.unit === "px") {
     return {
-      top: clamp(config.top),
-      right: clamp(config.right),
-      bottom: clamp(config.bottom),
-      left: clamp(config.left),
+      top: clamp(config.top) * pointsPerPixel,
+      right: clamp(config.right) * pointsPerPixel,
+      bottom: clamp(config.bottom) * pointsPerPixel,
+      left: clamp(config.left) * pointsPerPixel,
     };
   }
 
