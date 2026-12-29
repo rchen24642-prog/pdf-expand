@@ -108,6 +108,7 @@ export function PdfWorkspace({
       </div>
 
       <div className="export-selection">
+        <strong className="sheet-count">{language==="zh"?"成品 ":"Output "}{Math.ceil((exportMode==="selected"?selectedPages.length:pageCount)/(config.perSheet??1))}{language==="zh"?" 张":" sheets"}</strong>
         <div className="toolbar-segment">
           <button type="button" className={exportMode === "all" ? "is-active" : ""} onClick={() => { setExportMode("all"); setRangeError(false); }}>{copy.allPages}</button>
           <button type="button" className={exportMode === "selected" ? "is-active" : ""} onClick={() => setExportMode("selected")}>{copy.selectedPages} ({selectedPages.length}/{pageCount})</button>
@@ -125,6 +126,8 @@ export function PdfWorkspace({
         file={file}
         outline={outline}
         selectedPages={selectedPages}
+        selectedOnly={exportMode==="selected"}
+        onShowAll={()=>setExportMode("all")}
         onTogglePage={togglePage}
         config={config}
         appearance={appearance}

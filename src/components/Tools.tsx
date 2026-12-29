@@ -56,20 +56,60 @@ export function Rail({zh,tab,setTab,convert}:{zh:boolean;tab:number;setTab:(n:nu
     <Icon/>{(zh?["文件","模板","留白","背景","边框","转换"]:["Files","Layouts","Margins","Fill","Border","Convert"])[i]}</button>)}</nav>;
 }
 
+function NumberField({label,value,min,max,set}:{label:string;value:number;min:number;max:number;set:(n:number)=>void}){
+  const [draft,edit]=useState("");
+  const [focused,focus]=useState(false);
+  function update(raw:string){
+    edit(raw);
+    if(raw!=="") set(Math.min(max,Math.max(min,Math.round(Number(raw)))));
+  }
+  return <label className="sheet-field">{label}
+    <input type="number" min={min} max={max} step={1} value={focused?draft:value}
+      onFocus={e=>{edit(String(value));focus(true);e.target.select();}}
+      onBlur={()=>focus(false)} onChange={e=>update(e.target.value)}
+      onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur();}}/>
+  </label>;
+}
+
 export function PaperOptions({zh,c,change}:{zh:boolean;c:ExpansionConfig;change:(c:ExpansionConfig)=>void}) {
+  const n=c.perSheet??1;
+  const patch=(values:Partial<ExpansionConfig>)=>change({...c,...values});
+  const fixed={paper:c.paper??"A4" as Paper,mode:"fit-frame" as const};
+  const orientation=c.orientation??"portrait";
+  const wide=orientation==="landscape";
   return <div className="paper-options">
     <label className="field">{zh?"成品纸张":"Output paper"}
-      <select value={c.paper??""} onChange={e=>change({...c,paper:e.target.value as Paper||undefined,
-        mode:"fit-frame",note:e.target.value?c.note:undefined})}>
-        <option value="">{zh?"按原稿自由扩展":"Flexible"}</option>
-        {Object.entries(papers).map(([name,dims])=><option key={name} value={name}>{name}　{dims.join(" × ")} mm</option>)}
+      <select value={c.paper??""} onChange={e=>patch({paper:e.target.value as Paper||undefined,
+        mode:"fit-frame",note:e.target.value?c.note:undefined,perSheet:e.target.value?n:1})}>
+        <option value="" disabled={n>1}>{zh?"按原稿自由扩展":"Flexible"}</option>
+        {Object.entries(papers).map(([name,dims])=><option key={name} value={name}>{name}　{(wide?[...dims].reverse():dims).join(" × ")} mm</option>)}
       </select>
     </label>
-    {c.paper && <>
-      <div className="segmented-control">{(["portrait","landscape","auto"] as const).map((v,i)=>
-        <button key={v} className={(c.orientation??"portrait")===v?"is-active":""} onClick={()=>change({...c,orientation:v})}>
-          {(zh?["纵向","横向","随原稿"]:["Portrait","Landscape","Auto"])[i]}</button>)}</div>
-      <small>{zh?"按成品尺寸等比排入，边距为最小值。":"Fits proportionally inside minimum margins."}</small>
+    <div className="segmented-control paper-direction">{(["portrait","landscape","auto"] as const).map((v,i)=>
+      <button key={v} className={c.paper&&orientation===v?"is-active":""} onClick={()=>patch({...fixed,orientation:v})}>
+        {(zh?["纵向纸张","横向纸张","随原稿"]:["Portrait","Landscape","Auto"])[i]}</button>)}</div>
+    <div className="sheet-options">
+      <NumberField label={zh?"每张页数":"Pages per sheet"} value={n} min={1} max={4}
+        set={perSheet=>patch({...(perSheet>1?fixed:{}),perSheet})}/>
+      <div className="layout-choices">{[1,2,3,4].map(count=>
+        <button key={count} aria-pressed={n===count} onClick={()=>patch({...(count>1?fixed:{}),perSheet:count})}>
+          <span style={{gridTemplateColumns:"1fr ".repeat(count===4?2:wide?count:1),aspectRatio:wide?"1.45":"0.73"}}>
+            {Array.from({length:count},(_,i)=><i key={i}/>)}
+          </span>{count}
+        </button>)}</div>
+      {n>1 && <NumberField label={zh?"等间距 (mm)":"Gap (mm)"} value={c.gapMm??5} min={0} max={30} set={gapMm=>patch({gapMm})}/>}
+      <NumberField label={zh?"原稿大小 (%)":"Content size (%)"} value={c.scalePercent??100} min={10} max={100} set={scalePercent=>patch({scalePercent})}/>
+      <input aria-label={zh?"调整原稿大小":"Scale content"} type="range" min="10" max="100" value={c.scalePercent??100} onChange={e=>patch({scalePercent:+e.target.value})}/>
+      <small>{!c.paper?(zh?"多页或指定方向时默认使用 A4。":"Multi-page or oriented sheets default to A4."):
+        (zh?"100% 等比适应可用空间，末张保留空位。":"100% fits the available space. Empty slots are kept.")}</small>
+    </div>
+    <label className="checkbox-row"><input type="checkbox" checked={!!c.numberPages} onChange={e=>patch({numberPages:e.target.checked})}/>
+      {zh?"添加成品页码":"Number output sheets"}</label>
+    {c.numberPages && <>
+      <NumberField label={zh?"起始页码":"Start at"} value={c.numberStart??1} min={1} max={9999} set={numberStart=>patch({numberStart})}/>
+      <div className="segmented-control">{(["left","center","right"] as const).map((position,i)=>
+        <button key={position} className={(c.numberPosition??"center")===position?"is-active":""} onClick={()=>patch({numberPosition:position})}>
+          {(zh?["左下","居中","右下"]:["Left","Center","Right"])[i]}</button>)}</div>
     </>}
     {c.note && <div className="source-header"><b>{notes[c.note][zh?0:1]}</b>
       <button className="text-button" onClick={()=>change({...c,note:undefined})}>{zh?"移除分区":"Remove guides"}</button></div>}

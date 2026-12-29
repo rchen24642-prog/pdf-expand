@@ -1,22 +1,12 @@
-import { paperLayout, rules } from "../utils/paper";
-import { forwardRef, useMemo, useState } from "react";
+import { forwardRef, useState } from "react";
 import { Page } from "react-pdf";
-import { messages } from "../messages";
-import type {
-  AppearanceConfig,
-  ExpansionConfig,
-  Language,
-  PageMetrics,
-} from "../types";
-import {
-  getCanvasAppearanceStyle,
-  getExpansionAreaStyle,
-  getPdfBorderStyle,
-} from "../utils/appearance";
-import { getFitFrameLayout, getKeepContentLayout } from "../utils/expansion";
+import type { AppearanceConfig, ExpansionConfig, Language, PageMetrics } from "../types";
+import { getExpansionAreaStyle } from "../utils/appearance";
+import { pageLabel, sheetLayout } from "../utils/sheets";
 
-type PdfPageFrameProps = {
-  pageNumber: number;
+type Props = {
+  numbers: number[];
+  index: number;
   config: ExpansionConfig;
   appearance: AppearanceConfig;
   availableWidth: number;
@@ -25,93 +15,53 @@ type PdfPageFrameProps = {
   language: Language;
 };
 
-const DEFAULT_PAGE_METRICS: PageMetrics = {
-  width: 612,
-  height: 792,
-};
-
-const OUTER_GUTTER = 96;
-const FRAME_MAX_WIDTH = 860;
-const KEEP_CONTENT_MAX_WIDTH = 760;
-
-export const PdfPageFrame = forwardRef<HTMLElement, PdfPageFrameProps>(
-  function PdfPageFrame(
-    {
-      pageNumber,
-      config,
-      appearance,
-      availableWidth,
-      availableHeight,
-      zoom,
-      language,
-    },
-    ref,
-  ) {
-    const [metrics, setMetrics] = useState<PageMetrics>(DEFAULT_PAGE_METRICS);
-    const copy = messages[language];
-
-    const laneWidth = Math.max(280, availableWidth - OUTER_GUTTER);
-    const layout = useMemo(() => {
-      if (config.paper) {
-        try { return paperLayout(metrics,config); } catch { return null; }
-      }
-      return config.mode === "fit-frame"
-        ? getFitFrameLayout(metrics.width,metrics.height,metrics,config)
-        : getKeepContentLayout(metrics.width,metrics,config);
-    }, [config, metrics]);
-    if (!layout) return <article ref={ref} className="page-card" role="alert">
-      {language==="zh" ? "留白超出纸张范围，请减小边距。" : "Reduce margins to fit the paper."}
+export const PdfPageFrame = forwardRef<HTMLElement, Props>(function PdfPageFrame(
+  { numbers,index,config,appearance,availableWidth,availableHeight,zoom,language }, ref
+) {
+  const [sizes,setSizes]=useState<Record<number,PageMetrics>>({});
+  const zh=language==="zh";
+  let sheet;
+  try {
+    sheet=sheetLayout(numbers.map(n=>sizes[n]??{width:612,height:792}),config);
+  } catch {
+    return <article ref={ref} className="page-card" role="alert">
+      {zh?"空间不足，请减小边距或间距。":"Reduce margins or spacing to fit the sheet."}
     </article>;
-    const fixed = layout.mode==="fit-frame";
-    const width = fixed ? layout.frameWidth : layout.totalWidth;
-    const height = fixed ? layout.frameHeight : layout.totalHeight;
-    const ratio = zoom * Math.min(Math.min(laneWidth, fixed ? FRAME_MAX_WIDTH : KEEP_CONTENT_MAX_WIDTH)/width,
-      config.paper ? Math.max(320,availableHeight-90)/height : Infinity);
-    const area = {...appearance, gridSize:appearance.gridSize*ratio,lineSpacing:appearance.lineSpacing*ratio};
-    const canvasAppearanceStyle = getCanvasAppearanceStyle(area);
-    const expansionAreaStyle = getExpansionAreaStyle(area);
-    const pdfSurfaceStyle = getPdfBorderStyle(appearance);
-
-    return (
-      <article ref={ref} className="page-card" data-page-number={pageNumber}>
-        <div className="page-card-header">
-          <span className="page-badge">
-            {language === "zh"
-              ? `${copy.page}${pageNumber}${copy.pageSuffix}`
-              : `${copy.page} ${pageNumber}`}
-          </span>
-          <span className="page-mode">
-            {config.mode === "fit-frame"
-              ? copy.fitFrameSummary
-              : copy.keepContentSummary}
-          </span>
-        </div>
-
-        <div className={`expanded-canvas ${layout.mode} pattern-${appearance.whitespacePattern}`}
-          style={{...canvasAppearanceStyle, position:"relative", backgroundColor:"white",
-            width:width*ratio, height:height*ratio,
-            gridTemplateRows:`${layout.expansion.top*ratio}px minmax(0,1fr) ${layout.expansion.bottom*ratio}px`,
-            gridTemplateColumns:`${layout.expansion.left*ratio}px minmax(0,1fr) ${layout.expansion.right*ratio}px`}}>
-          {["top","left","right","bottom"].map(side =>
-            <div key={side} className={"expansion-area expansion-area-"+side} style={expansionAreaStyle}/>)}
-          <div className="pdf-stage">
-            <div className="pdf-surface" style={pdfSurfaceStyle}>
-              <Page pageNumber={pageNumber} width={layout.renderedPdfWidth*ratio}
-                renderAnnotationLayer={false} renderTextLayer={false}
-                loading={<div className="page-loading">{copy.renderingPage}</div>}
-                onLoadSuccess={page => {
-                  const view = page.getViewport({scale:1});
-                  setMetrics({width:view.width,height:view.height});
-                }}/>
-            </div>
-          </div>
-          {fixed && config.paper && config.note && <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`}
-            style={{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none"}}>
-            {rules(layout, config.note).map(([x1,y1,x2,y2],i)=>
-              <line key={i} x1={x1} x2={x2} y1={y1} y2={y2} stroke="#5e6b8f" opacity=".75"/>)}
-          </svg>}
-        </div>
-      </article>
-    );
-  },
-);
+  }
+  const {width,height}=sheet;
+  const ratio=zoom*Math.min(Math.min(860,Math.max(260,availableWidth-62))/width,
+    config.paper?Math.max(320,availableHeight-90)/height:Infinity);
+  const background=getExpansionAreaStyle({...appearance,
+    gridSize:appearance.gridSize*ratio,lineSpacing:appearance.lineSpacing*ratio});
+  const label=pageLabel(config,index,sheet);
+  return <article ref={ref} className="page-card" data-page-number={numbers[0]}>
+    <div className="page-card-header">
+      <span>{zh?"第 "+(index+1)+" 张":"Sheet "+(index+1)}</span>
+      <span>{zh?"原稿 ":"Source "}{numbers.join(", ")}</span>
+    </div>
+    <div className="expanded-canvas" style={{position:"relative",background:"white",
+      width:width*ratio,height:height*ratio,display:"block"}}>
+      <div style={{...background,position:"absolute",inset:0,backgroundPosition:"left bottom"}}/>
+      <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`}
+        style={{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none"}}>
+        {sheet.lines.map(([x1,y1,x2,y2],i)=>
+          <line key={i} x1={x1} x2={x2} y1={y1} y2={y2} stroke="#5e6b8f" opacity=".75"/>)}
+        {config.numberPages && <text x={label.x} y={label.y+4} fontSize={11} fill="#363d4f"
+          textAnchor={label.align==="left"?"start":label.align==="right"?"end":"middle"}
+          fontFamily="Helvetica,Arial,sans-serif">{label.text}</text>}
+      </svg>
+      {sheet.boxes.map((box,i)=>
+        <div key={numbers[i]} className="pdf-surface" style={{position:"absolute",background:"white",
+          left:box.x*ratio,top:box.y*ratio,width:box.width*ratio,height:box.height*ratio}}>
+          <Page pageNumber={numbers[i]} width={box.width*ratio} renderAnnotationLayer={false}
+            renderTextLayer={false} loading={null} onLoadSuccess={page=>{
+              const {width,height}=page.getViewport({scale:1});
+              setSizes(old=>({...old,[numbers[i]]:{width,height}}));
+            }}/>
+          {appearance.borderEnabled && <div style={{position:"absolute",inset:0,pointerEvents:"none",
+            border:`${appearance.borderWidth*ratio}px ${appearance.borderStyle} ${appearance.borderColor}`,
+            opacity:appearance.borderOpacity/100}}/>}
+        </div>)}
+    </div>
+  </article>;
+});

@@ -1,3 +1,4 @@
+import { groups,capacity } from "../utils/sheets";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page } from "react-pdf";
 import { messages } from "../messages";
@@ -16,6 +17,8 @@ type PdfDocumentViewProps = {
   file: File;
   outline: PdfOutline[];
   selectedPages: number[];
+  selectedOnly: boolean;
+  onShowAll: () => void;
   onTogglePage: (pageNumber: number) => void;
   config: ExpansionConfig;
   appearance: AppearanceConfig;
@@ -34,7 +37,7 @@ const MAX_ZOOM = 1.8;
 export function PdfDocumentView({
   file,
   outline,
-  selectedPages,
+  selectedPages, selectedOnly, onShowAll,
   onTogglePage,
   config,
   appearance,
@@ -67,6 +70,15 @@ export function PdfDocumentView({
     () => Array.from({ length: numPages }, (_, index) => index + 1),
     [numPages],
   );
+
+  const n = capacity(config);
+  const visiblePages=selectedOnly && selectedPages.length ? selectedPages : pageNumbers;
+  const sheets=useMemo(()=>groups(visiblePages,{perSheet:n}),[visiblePages,n]);
+  const sheetIndex=(number:number)=>Math.floor(visiblePages.indexOf(number)/n);
+  const currentIndex=Math.max(0,sheetIndex(currentPage));
+  useEffect(()=>{
+    if (sheets.length && !visiblePages.includes(currentPage)) setCurrentPage(sheets[0][0]);
+  },[sheets,visiblePages,currentPage]);
 
   useEffect(() => {
     if (previewMode !== "reading") {
@@ -103,7 +115,7 @@ export function PdfDocumentView({
     });
 
     return () => observer.disconnect();
-  }, [pageNumbers, previewMode, readingFlow, scrollRef]);
+  }, [sheets, previewMode, readingFlow, scrollRef]);
 
   useEffect(() => {
     if (previewMode !== "reading") {
@@ -112,7 +124,7 @@ export function PdfDocumentView({
   }, [previewMode]);
 
   const jumpToPage = (pageNumber: number) => {
-    const target = pageRefs.current[pageNumber - 1];
+    const target = pageRefs.current[sheetIndex(pageNumber)];
 
     if (!target) {
       return;
@@ -145,8 +157,8 @@ export function PdfDocumentView({
 
     const nextPage = Number(jumpValue);
 
-    if (Number.isInteger(nextPage) && nextPage >= 1 && nextPage <= numPages) {
-      jumpToPage(nextPage);
+    if (Number.isInteger(nextPage) && nextPage >= 1 && nextPage <= sheets.length) {
+      jumpToPage(sheets[nextPage-1][0]);
     }
   };
 
@@ -188,7 +200,8 @@ export function PdfDocumentView({
                 <button
                   key={pageNumber}
                   type="button"
-                  className={`directory-thumb ${pageNumber === currentPage ? "is-active" : ""}`}
+                  className={`directory-thumb ${sheetIndex(pageNumber)===currentIndex ? "is-active" : ""}`}
+                  disabled={sheetIndex(pageNumber)<0}
                   onClick={() => jumpToPage(pageNumber)}
                   tabIndex={directoryExpanded ? 0 : -1}
                 >
@@ -226,6 +239,7 @@ export function PdfDocumentView({
                       className={`grid-thumb-card ${selectedPages.includes(pageNumber) ? "is-selected" : ""}`}
                     >
                       <button type="button" className="grid-thumb-canvas" aria-label={`${copy.readingMode} ${pageNumber}`} onClick={() => {
+                        if(selectedOnly && selectedPages.length && !selectedPages.includes(pageNumber)) onShowAll();
                         pendingJump.current = pageNumber;
                         setCurrentPage(pageNumber);
                         onPreviewModeChange("reading");
@@ -248,10 +262,11 @@ export function PdfDocumentView({
                 </div>
               ) : (
                 <div className={`page-stack is-${readingFlow}`}>
-                  {pageNumbers.map((pageNumber, index) => (
+                  {sheets.map((numbers, index) => (
                     <PdfPageFrame
-                      key={pageNumber}
-                      pageNumber={pageNumber}
+                      key={numbers.join("-")}
+                      numbers={numbers}
+                      index={index}
                       config={config}
                       appearance={appearance}
                       availableWidth={readingFlow === "horizontal" ? scrollSize.width - 48 : workspaceSize.width}
@@ -310,8 +325,8 @@ export function PdfDocumentView({
             <button
               type="button"
               className="triangle-button"
-              disabled={previewMode !== "reading" || currentPage <= 1}
-              onClick={() => jumpToPage(Math.max(1, currentPage - 1))}
+              disabled={previewMode !== "reading" || currentIndex === 0}
+              onClick={() => jumpToPage(sheets[currentIndex-1][0])}
               aria-label={copy.previousPage}
             >
               &#9664;
@@ -323,7 +338,7 @@ export function PdfDocumentView({
               value={jumpValue}
               disabled={previewMode !== "reading"}
               placeholder={
-                language === "zh" ? `总共${numPages}页` : `${numPages} pages`
+                language === "zh" ? `${currentIndex+1} / ${sheets.length} 张` : `${currentIndex+1} / ${sheets.length}`
               }
               onChange={(event) => setJumpValue(event.target.value.trim())}
               onKeyDown={(event) => {
@@ -335,8 +350,8 @@ export function PdfDocumentView({
             <button
               type="button"
               className="triangle-button"
-              disabled={previewMode !== "reading" || currentPage >= numPages}
-              onClick={() => jumpToPage(Math.min(numPages, currentPage + 1))}
+              disabled={previewMode !== "reading" || currentIndex >= sheets.length-1}
+              onClick={() => jumpToPage(sheets[currentIndex+1][0])}
               aria-label={copy.nextPage}
             >
               &#9654;

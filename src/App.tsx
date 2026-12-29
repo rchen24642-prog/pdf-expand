@@ -223,7 +223,7 @@ export default function App() {
   };
 
   const handlePresetChange = (nextPresetId: PresetId) => {
-    setConfig({...PRESETS[nextPresetId],paper:config.paper,orientation:config.orientation});
+    setConfig({...config,...PRESETS[nextPresetId],note:undefined});
   };
 
   const handleReset = () => {

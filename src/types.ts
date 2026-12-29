@@ -27,6 +27,12 @@ export type MergedPdf = {
 };
 
 export type ExpansionConfig = {
+  perSheet?: number;
+  gapMm?: number;
+  scalePercent?: number;
+  numberPages?: boolean;
+  numberStart?: number;
+  numberPosition?: "left" | "center" | "right";
   paper?: Paper;
   orientation?: "portrait" | "landscape" | "auto";
   note?: Note;

@@ -1,8 +1,8 @@
 import { PDFDict, PDFDocument, PDFHexString, PDFName } from "pdf-lib";
 import type { PdfOutline } from "../types";
 
-export function remapOutline(nodes: PdfOutline[], pageNumbers: number[]): PdfOutline[] {
-  const mapping = new Map(pageNumbers.map((page, index) => [page, index + 1]));
+export function remapOutline(nodes: PdfOutline[], pageNumbers: number[], perSheet = 1): PdfOutline[] {
+  const mapping = new Map(pageNumbers.map((page, index) => [page, Math.floor(index/perSheet) + 1]));
   const visit = (items: PdfOutline[]): PdfOutline[] => items.flatMap((node) => {
     const children = visit(node.children);
     const target = node.endPageNumber !== undefined && node.pageNumber !== null
@@ -48,4 +48,3 @@ export function writeOutline(document: PDFDocument, nodes: PdfOutline[]) {
   root.set(PDFName.of("Count"), context.obj(write(nodes, rootRef)));
   document.catalog.set(PDFName.of("Outlines"), rootRef);
 }
-

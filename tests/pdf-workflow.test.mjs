@@ -102,7 +102,8 @@ test("omitted sections are removed, parent headings survive selected descendants
 });
 
 
-const { noteConfig, paperLayout, papers, rules, mm } = await import("../src/utils/paper.ts");
+const { sheetLayout, groups, pageLabel } = await import("../src/utils/sheets.ts");
+const { noteConfig, papers, mm } = await import("../src/utils/paper.ts");
 
 test("paper presets keep physical size, fit the source and reject impossible margins", async () => {
   const original = await source("handout", [640, 280]);
@@ -114,21 +115,59 @@ test("paper presets keep physical size, fit the source and reject impossible mar
       assert.ok(Math.abs(page.getWidth()/mm - (i ? w : h)) < .001);
       assert.ok(Math.abs(page.getHeight()/mm - (i ? h : w)) < .001);
     }
-    const layout = paperLayout({width:640,height:400}, config);
-    assert.ok(Math.abs(layout.contentWidth/layout.contentHeight - 1.6) < .001);
-    assert.ok(layout.expansion.bottom >= layout.frameHeight*.47 - .001);
-    assert.equal(rules(layout, "cornell").length, 2);
-    assert.throws(()=>paperLayout({width:640,height:400}, {...config,right:99}),RangeError);
+    const layout = sheetLayout([{width:640,height:400}], config);
+    assert.ok(Math.abs(layout.boxes[0].width/layout.boxes[0].height - 1.6) < .001);
+    assert.ok(layout.height-layout.boxes[0].y-layout.boxes[0].height >= layout.height*.47 - .001);
+    assert.equal(layout.lines.length, 2);
+    assert.throws(()=>sheetLayout([{width:640,height:400}], {...config,right:99}),RangeError);
   }
 });
 
 test("loose leaf keeps at least 15 mm of binding space and blank pages can be exported", async () => {
   const config = {...noteConfig("binder",DEFAULT_CONFIG),left:0,paper:"A5"};
-  const layout = paperLayout({width:600,height:400},config);
-  assert.ok(layout.expansion.left >= 15*mm);
-  assert.equal(rules(layout,"binder")[0][0],15*mm);
+  const layout = sheetLayout([{width:600,height:400}],config);
+  assert.ok(layout.boxes[0].x >= 15*mm);
+  assert.equal(layout.lines[0][0],15*mm);
   const doc=await PDFDocument.create();
   doc.addPage([600,400]);
   const bytes=await createAdjustedPdf(new File([await doc.save()],"blank.pdf"),config,DEFAULT_APPEARANCE);
   assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
+});
+
+test("1–4 up keeps exact gaps, proportions, paper orientation and footer clearance", () => {
+  const pages=[{width:640,height:400},{width:300,height:400},{width:480,height:400},{width:500,height:400}];
+  for (const orientation of ["portrait","landscape"]) for (const perSheet of [1,2,3,4]) {
+    const config={...DEFAULT_CONFIG,paper:"B5",orientation,perSheet,scalePercent:82,gapMm:6,numberPages:true,numberStart:7};
+    const sheet=sheetLayout(pages.slice(0,perSheet),config);
+    assert.equal(sheet.width>sheet.height,orientation==="landscape");
+    const label=pageLabel(config,1,sheet);
+    assert.equal(label.text,"8");
+    const columns=perSheet===4?2:orientation==="portrait"?1:perSheet;
+    sheet.boxes.forEach((b,i)=>{
+      assert.ok(Math.abs(b.width/b.height-pages[i].width/pages[i].height)<1e-6);
+      assert.ok(b.y+b.height < label.y && b.x>=-.001 && b.y>=-.001 && b.x+b.width<=sheet.width+.001);
+      if (i%columns) {
+        const prev=sheet.boxes[i-1];
+        assert.ok(Math.abs(b.x-prev.x-prev.width-6*mm)<.001);
+      }
+      if (i>=columns) {
+        const above=sheet.boxes[i-columns];
+        assert.ok(Math.abs(b.y-above.y-above.height-6*mm)<.001);
+      }
+    });
+  }
+  assert.deepEqual(groups([1,2,3,4,5],{perSheet:7}),[[1,2,3,4],[5]]);
+});
+
+test("selected pages are grouped before numbering and remapping nested bookmarks", async () => {
+  const merged=await mergePdfSources([first,second]);
+  const config={...DEFAULT_CONFIG,perSheet:2,paper:"A4",numberPages:true};
+  const bytes=await createAdjustedPdf(merged.file,config,DEFAULT_APPEARANCE,[1,2,4],merged.outline);
+  const pdf=await PDFDocument.load(bytes);
+  assert.equal(pdf.getPageCount(),2);
+  const nodes=outlines(pdf);
+  assert.equal(nodes[0].children[0].pageNumber,1);
+  assert.equal(nodes[1].pageNumber,2);
+  const full=sheetLayout([{width:320,height:200},{width:320,height:200}],config);
+  assert.deepEqual(full.boxes[0],sheetLayout([{width:320,height:200}],config).boxes[0]);
 });

@@ -1,3 +1,4 @@
+import { capacity } from "../utils/sheets";
 import { createAdjustedPdf } from "../utils/exportPdf";
 import type { Layout } from "../utils/library";
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +60,8 @@ function ImageExport({file,zh,layout}:{file:File; zh:boolean;layout?:Layout}) {
     return ()=>{disposed=true; cancel.current=true; void task?.destroy();};
   },[file,zh]);
   const pages=doc && (range.trim()?parsePageSelection(range,doc.numPages):Array.from({length:doc.numPages},(_,i)=>i+1));
+  const perSheet=expanded && layout?capacity(layout.config):1;
+  const count=Math.ceil((pages?.length??0)/perSheet);
   async function convert(){
     if(!doc || !pages) return;
     setError("");
@@ -76,17 +79,18 @@ function ImageExport({file,zh,layout}:{file:File; zh:boolean;layout?:Layout}) {
         adjusted=pdfjs.getDocument({data});
         input=await adjusted.promise;
       }
-      for(const [i,n] of pages.entries()){
+      for(let i=0;i<count;i++){
+        const n=perSheet>1?i+1:pages[i];
         setProgress((i+1)+" / "+pages.length);
         const bytes=await renderPage(input,adjusted?i+1:n,dpi,format==="jpg");
         if(cancel.current) return;
         size+=bytes.length;
         if(size>150*1024*1024) throw new RangeError();
         const name=base+"-"+String(n).padStart(3,"0")+"."+format;
-        if(pages.length===1) download(bytes,name,format==="png"?"image/png":"image/jpeg");
+        if(count===1) download(bytes,name,format==="png"?"image/png":"image/jpeg");
         else images[name]=bytes;
       }
-      if(pages.length>1) download(zipSync(images,{level:0}),base+".zip","application/zip");
+      if(count>1) download(zipSync(images,{level:0}),base+".zip","application/zip");
     } catch {
       setError(zh?"转换失败，请降低分辨率或分批选择页面。":"Try fewer pages or a lower resolution.");
     } finally { void adjusted?.destroy(); setProgress(""); }
@@ -113,7 +117,7 @@ function ImageExport({file,zh,layout}:{file:File; zh:boolean;layout?:Layout}) {
     </fieldset>}
     {error && <div className="error-copy" role="alert">{error}</div>}
     {progress ? <button className="secondary-button" onClick={()=>cancel.current=true}>{zh?"取消":"Cancel"} · {progress}</button> :
-      <button disabled={!pages?.length} className="primary-button" onClick={convert}>{zh?"转换并下载":"Convert and download"} {pages?.length ? " · "+pages.length+(zh?" 张":" images"):""}</button>}
+      <button disabled={!pages?.length} className="primary-button" onClick={convert}>{zh?"转换并下载":"Convert and download"} {pages?.length ? " · "+count+(zh?" 张":" images"):""}</button>}
   </>;
 }
 
